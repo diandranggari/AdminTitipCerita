@@ -117,6 +117,9 @@ function openModal({ title, message = '', body = '', fields = [], confirmText = 
 
 /* ---------- 3. Data & panel tiap halaman ---------- */
 const slug = s => s.toLowerCase().replace(/\s+/g, '-');
+/* Satu sumber data untuk eskalasi keselamatan (dipakai Kelola Pengguna & Dashboard) */
+const SAFETY = { caseId: 'KD-014', handler: 'Raka', time: '10.12' };
+const safetyActive = u => !!u.safety && !u.safetyDone;
 const act = label => `<td class="px-6 py-4 text-right whitespace-nowrap"><a href="#" data-select class="inline-block whitespace-nowrap font-semibold text-gray-900 hover:underline">${label}</a></td>`;
 
 /* ===== VERIFIKASI BUDDY ===== */
@@ -130,7 +133,6 @@ const NO = 'Tidak diwajibkan (Usia 18+)';
 const verifikasi = ctx => ({
     initialId: 'BD-028',
     defaults: () => ({
-        counts: { Menunggu: 12, Perbaikan: 3, Disetujui: 86, Ditolak: 2 },
         items: [
             V('BD-028','Farah',22,'18 Okt · 08.40','2026-10-18T08:40','Story / Chat','KTP •••• 4821','fa•••@email.com',NO,'Identitas cocok','3/3 tersedia',3,'Izin: tidak wajib','Menunggu',mk('ok','ok','ok')),
             V('BD-029','Adit',17,'18 Okt · 08.55','2026-10-18T08:55','Chat','KTP •••• 3317','ad•••@email.com','Wajib (usia 17) · belum ada','Identitas cocok','2/3 tersedia',2,'Izin: belum ada','Menunggu',mk('ok',['f','Dokumen pendukung belum lengkap (2/3)'],'ok',['f','Izin orang tua belum ada'])),
@@ -156,7 +158,7 @@ const verifikasi = ctx => ({
         const names = { menunggu: 'Menunggu', perbaikan: 'Perbaikan', disetujui: 'Disetujui', ditolak: 'Ditolak' };
         document.querySelectorAll('[data-chip-group] button[data-filter]').forEach(c => {
             const n = names[c.dataset.filter];
-            if (n) c.textContent = `${n} · ${ctx.state.counts[n]}`;
+            if (n) c.textContent = `${n} · ${ctx.state.items.filter(i => i.status === n).length}`;
         });
     },
     panel(it) {
@@ -283,7 +285,8 @@ const laporan = ctx => {
                 const h = it.hasil;
                 body = note('Keputusan', `Konten: ${esc(h.konten)}<br>Akun: ${esc(h.akun)}<br>Alasan: ${esc(h.alasan)}<br><span class="text-gray-500">Oleh ${esc(h.oleh)} · ${esc(h.waktu)}</span>`, 'green');
             } else if (it.status === 'Dialihkan') {
-                body = note('Dialihkan', `Laporan keselamatan ditangani oleh ${esc(it.pj)}. Keputusan konten menunggu hasil penanganan.`, 'pink');
+                body = note('Dialihkan', `Laporan keselamatan ditangani oleh ${esc(it.pj)}. Keputusan konten menunggu hasil penanganan.`, 'pink')
+                     + btn('primary', 'handled', 'Tandai penanganan selesai', { py: 'py-3', full: true });
             } else {
                 const d = it.draft;
                 body = `
@@ -310,6 +313,17 @@ const laporan = ctx => {
         },
         actions: {
             save: submit,
+            handled(it) {
+                openModal({ title: `Tandai penanganan ${it.id} selesai?`,
+                    message: `Laporan keselamatan ini ditangani oleh ${it.pj}. Setelah ditandai selesai, laporan tidak lagi dihitung sebagai kasus aktif.`,
+                    fields: [{ name: 'catatan', type: 'textarea', label: 'Catatan penanganan', required: true, placeholder: 'Contoh: pengguna sudah dihubungi dan mendapat dukungan yang sesuai.' }],
+                    confirmText: 'Tandai selesai',
+                    onConfirm: v => {
+                        ctx.update(it, { status: 'Selesai', statusKonten: 'Disembunyikan; penanganan keselamatan selesai',
+                            hasil: { konten: 'Ditangani lewat jalur keselamatan', akun: 'Tanpa tindakan (pengguna tetap didukung)', alasan: v.catatan, oleh: 'Rani Putri', waktu: now() } });
+                        toast(`Penanganan ${it.id} ditandai selesai.`);
+                    } });
+            },
             keep(it)     { it.draft.konten = 'pertahankan'; it.draft.akun = 'tanpa'; ctx.save(); ctx.renderPanel(); submit(it); },
             restrict(it) { it.draft.akun = 'batasi'; ctx.save(); ctx.renderPanel(); submit(it); }
         }
@@ -322,7 +336,7 @@ const K = (id, nama, peran, usia, persetujuan, status, kontak, izin, kebijakan, 
 const kelola = ctx => ({
     initialId: 'U-1042',
     defaults: () => ({ items: [
-        K('U-1042','Alya','Pengguna',22,'18+ · Disetujui','Aktif','al•••@email.com',NO,'Disetujui 2 Okt 2026','2026-10-02',{ safety: { handler: 'Laras BD-030' } }),
+        K('U-1042','Alya','Pengguna',22,'18+ · Disetujui','Aktif','al•••@email.com',NO,'Disetujui 2 Okt 2026','2026-10-02',{ safety: true }),
         K('U-1036','Nara','Buddy',23,'18+ · Terverifikasi','Aktif','na•••@email.com',NO,'Disetujui 20 Sep 2026','2026-09-20'),
         K('U-1051','Fikri','Pengguna',17,'Izin orang tua belum valid','Menunggu izin','fi•••@email.com','Belum valid · menunggu verifikasi','Menunggu persetujuan','2026-10-17'),
         K('U-1027','Reno','Pengguna',22,'18+ · Disetujui','Aktif','re•••@email.com',NO,'Disetujui 30 Agu 2026','2026-08-30'),
@@ -341,11 +355,16 @@ const kelola = ctx => ({
         <td class="px-4 py-4 text-gray-900">${esc(it.status)}</td>${act('Lihat →')}`,
     panel(it) {
         const tone = { 'Aktif': ['Akun aktif', 'indigo'], 'Menunggu izin': ['Menunggu izin orang tua', 'amber'], 'Dibatasi': ['Akun dibatasi', 'pink'] }[it.status];
-        const safety = it.safety ? `
+        const safety = !it.safety ? '' : safetyActive(it) ? `
             <div class="bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-5 mb-6">
                 <h4 class="font-bold text-gray-900 mb-2">Kasus keselamatan tersembunyi</h4>
-                <p class="text-sm text-gray-700 leading-relaxed">Pengguna memerlukan bantuan. Jangan membatasi akun hanya karena pengguna memerlukan dukungan. Kasus ditangani oleh ${esc(it.safety.handler)}.</p>
-            </div>` : '';
+                <p class="text-sm text-gray-700 leading-relaxed">Pengguna memerlukan bantuan. Jangan membatasi akun hanya karena pengguna memerlukan dukungan. Kasus ${SAFETY.caseId} ditangani oleh ${SAFETY.handler}.</p>
+                <div class="mt-4">${btn('primary', 'safety-done', 'Konfirmasi rujukan profesional', { full: true })}</div>
+            </div>` : `
+            <div class="bg-[#E6F4EA] border border-[#b2dfcc] rounded-xl p-5 mb-6">
+                <h4 class="font-bold text-gray-900 mb-2">Rujukan profesional dikonfirmasi</h4>
+                <p class="text-sm text-gray-700 leading-relaxed">Kasus ${SAFETY.caseId} selesai ditangani oleh ${SAFETY.handler}.<br>Catatan: ${esc(it.safetyDone.catatan)}<br><span class="text-gray-500">${esc(it.safetyDone.waktu)}</span></p>
+            </div>`;
         return `
             <div class="flex items-center gap-3 mb-4"><h3 class="text-xl font-bold">${esc(it.nama)}</h3><span class="text-sm text-gray-500">${it.id}</span></div>
             ${badge(tone[0], tone[1])}
@@ -361,14 +380,25 @@ const kelola = ctx => ({
     },
     actions: {
         cancel() { ctx.deselect(); },
+        'safety-done'(it) {
+            openModal({ title: 'Konfirmasi rujukan profesional?',
+                message: `Pastikan rujukan profesional untuk ${it.nama} (${it.id}) sudah dikonfirmasi. Kasus ${SAFETY.caseId} akan ditandai selesai.`,
+                fields: [{ name: 'catatan', type: 'textarea', label: 'Catatan konfirmasi', required: true, placeholder: 'Contoh: rujukan ke psikolog klinis sudah dikonfirmasi oleh pengguna.' }],
+                confirmText: 'Konfirmasi rujukan',
+                onConfirm: v => {
+                    const t = now();
+                    ctx.update(it, { safetyDone: { catatan: v.catatan, waktu: `Dikonfirmasi oleh Rani Putri · ${t}` }, lastAction: `Rujukan profesional dikonfirmasi · ${t}` });
+                    toast(`Kasus ${SAFETY.caseId} ditandai selesai: rujukan profesional dikonfirmasi.`);
+                } });
+        },
         review(it) {
             let opts;
             if (it.status === 'Dibatasi') opts = [{ value: 'aktifkan', label: 'Aktifkan kembali akun' }];
             else {
                 opts = [it.status === 'Menunggu izin' ? { value: 'pengingat', label: 'Kirim pengingat izin orang tua' } : { value: 'peringatan', label: 'Kirim peringatan' },
-                        { value: 'batasi', label: it.safety ? 'Batasi akun (tidak tersedia: ada kasus keselamatan)' : 'Batasi akun', disabled: !!it.safety }];
+                        { value: 'batasi', label: safetyActive(it) ? 'Batasi akun (tidak tersedia: ada kasus keselamatan)' : 'Batasi akun', disabled: safetyActive(it) }];
             }
-            openModal({ title: `Tinjau tindakan untuk ${it.nama}`, message: it.safety ? 'Pengguna ini memiliki kasus keselamatan aktif. Pembatasan akun dinonaktifkan agar pengguna tidak kehilangan dukungan.' : `${it.nama} (${it.id}) · status saat ini: ${it.status}.`,
+            openModal({ title: `Tinjau tindakan untuk ${it.nama}`, message: safetyActive(it) ? 'Pengguna ini memiliki kasus keselamatan aktif. Pembatasan akun dinonaktifkan agar pengguna tidak kehilangan dukungan.' : `${it.nama} (${it.id}) · status saat ini: ${it.status}.`,
                 fields: [{ name: 'aksi', type: 'select', label: 'Tindakan akun', options: opts }, { name: 'alasan', type: 'textarea', label: 'Alasan tindakan', required: true, placeholder: 'Catat dasar tindakan untuk riwayat.' }],
                 confirmText: 'Terapkan tindakan',
                 onConfirm: v => {
@@ -1045,12 +1075,11 @@ function initDashboard() {
             <a href="${o.href}" class="inline-block mt-4 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50">${esc(o.btn)}</a>
         </div>`;
     function render() {
-        const vs = readJSON('verifikasi', null);
-        const verif = vs && vs.counts ? vs.counts.Menunggu : 12;
+        const verif = loadItems('verifikasi').filter(i => i.status === 'Menunggu').length;
         const lap = loadItems('laporan'), lapDef = PAGES.laporan({}).defaults().items, kel = loadItems('kelola');
         const open = a => a.filter(i => i.status !== 'Selesai').length;
         const lapOpen = 5 + (open(lap) - open(lapDef));
-        const kasus = lap.filter(i => i.status === 'Dialihkan').length + kel.filter(i => i.safety).length;
+        const kasus = lap.filter(i => i.status === 'Dialihkan').length + kel.filter(safetyActive).length;
         $d('verif').textContent = verif;
         $d('lap').textContent = lapOpen;
         $d('kasus').textContent = kasus;
@@ -1058,9 +1087,9 @@ function initDashboard() {
         setTrend($d('kasus-trend'), kasus, BASE_KASUS);
 
         const items = [];
-        kel.filter(u => u.safety).forEach(u => items.push({
+        kel.filter(safetyActive).forEach(u => items.push({
             tone: 'bg-red-50 text-red-600', label: 'Prioritas tinggi', title: 'Tindak lanjut eskalasi keselamatan',
-            meta: `KD-014 · ${u.id} · 10.12 WIB · Raka`, desc: 'Rujukan profesional belum dikonfirmasi.',
+            meta: `${SAFETY.caseId} · ${u.id} · ${SAFETY.time} WIB · ${SAFETY.handler}`, desc: 'Rujukan profesional belum dikonfirmasi.',
             btn: 'Buka kasus darurat →', href: `kelola-pengguna.html#${u.id}` }));
         lap.filter(l => l.status === 'Baru' || l.status === 'Investigasi')
            .sort((x, y) => (y.prio === 'Tinggi') - (x.prio === 'Tinggi') || y.time.localeCompare(x.time))
