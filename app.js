@@ -34,7 +34,7 @@ const btn = (kind, act, label, { disabled = false, py = 'py-2.5', full = false }
     const base = { primary: 'bg-[#A5B4FC] text-gray-900 hover:bg-[#818CF8]',
                    ghost:   'border border-gray-300 text-gray-800 hover:bg-gray-50',
                    danger:  'bg-[#FEE2E2] text-[#991B1B] hover:bg-red-200' }[kind];
-    return `<button type="button" data-act="${act}" ${disabled ? 'disabled aria-disabled="true"' : ''} class="${full ? 'w-full' : 'flex-1'} ${base} font-semibold ${py} rounded-lg transition-colors ${disabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}">${label}</button>`;
+    return `<button type="button" data-act="${act}" ${disabled ? 'disabled aria-disabled="true"' : ''} class="${full ? 'w-full' : 'flex-[1_1_calc(50%_-_6px)] min-w-max'} ${base} text-[13px] font-semibold whitespace-nowrap px-3 ${py} rounded-lg transition-colors ${disabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : ''}">${label}</button>`;
 };
 
 /* ---------- 2. Toast & modal ---------- */
@@ -182,7 +182,7 @@ const verifikasi = ctx => ({
             <div class="space-y-3">
                 ${btn('primary', 'approve', 'Setujui buddy', { disabled: !allOk, py: 'py-3', full: true })}
                 ${blocker ? `<p class="text-xs text-gray-500">${esc(blocker)}</p>` : ''}
-                <div class="flex gap-3">${btn('ghost', 'fix', 'Minta perbaikan', { py: 'py-3' })}${btn('danger', 'reject', 'Tolak', { py: 'py-3' })}</div>
+                <div class="flex flex-wrap gap-3">${btn('ghost', 'fix', 'Minta perbaikan', { py: 'py-3' })}${btn('danger', 'reject', 'Tolak', { py: 'py-3' })}</div>
             </div>`;
         else if (it.status === 'Perbaikan') actions = note('Menunggu buddy', esc(it.catatan || 'Menunggu dokumen diperbaiki.')) + btn('primary', 'requeue', 'Tandai sudah diperbaiki', { py: 'py-3', full: true });
         else actions = note(it.status === 'Disetujui' ? 'Keputusan' : 'Keputusan', esc(it.keputusan) + (it.catatan ? `<br>Alasan: ${esc(it.catatan)}` : ''), it.status === 'Disetujui' ? 'green' : 'pink');
@@ -301,7 +301,7 @@ const laporan = ctx => {
                 </div>
                 <div class="mt-6 space-y-3">
                     ${btn('primary', 'save', 'Simpan keputusan', { py: 'py-3', full: true })}
-                    <div class="flex gap-3">${btn('ghost', 'keep', 'Pertahankan konten')}${btn('danger', 'restrict', 'Batasi akun')}</div>
+                    <div class="flex flex-wrap gap-3">${btn('ghost', 'keep', 'Pertahankan konten')}${btn('danger', 'restrict', 'Batasi akun')}</div>
                 </div>`;
             }
             return `
@@ -359,7 +359,7 @@ const kelola = ctx => ({
             <div class="bg-[#FEF2F2] border border-[#FECACA] rounded-xl p-5 mb-6">
                 <h4 class="font-bold text-gray-900 mb-2">Kasus keselamatan tersembunyi</h4>
                 <p class="text-sm text-gray-700 leading-relaxed">Pengguna memerlukan bantuan. Jangan membatasi akun hanya karena pengguna memerlukan dukungan. Kasus ${SAFETY.caseId} ditangani oleh ${SAFETY.handler}.</p>
-                <div class="mt-4">${btn('primary', 'safety-done', 'Konfirmasi rujukan profesional', { full: true })}</div>
+                <div class="mt-4">${btn('primary', 'safety-done', 'Konfirmasi rujukan', { full: true })}</div>
             </div>` : `
             <div class="bg-[#E6F4EA] border border-[#b2dfcc] rounded-xl p-5 mb-6">
                 <h4 class="font-bold text-gray-900 mb-2">Rujukan profesional dikonfirmasi</h4>
@@ -375,7 +375,7 @@ const kelola = ctx => ({
             </div>${safety}
             <div class="space-y-3">
                 ${it.safety ? `<a href="laporan-kasus.html" class="w-full flex items-center justify-center gap-2 border border-gray-300 text-gray-800 font-medium py-2.5 rounded-lg hover:bg-gray-50 transition-colors">Lihat Kasus <i data-lucide="external-link" class="w-4 h-4 text-gray-500"></i></a>` : ''}
-                <div class="flex gap-3">${btn('ghost', 'cancel', 'Batal')}${btn('primary', 'review', 'Tinjau Tindakan')}</div>
+                <div class="flex flex-wrap gap-3">${btn('ghost', 'cancel', 'Batal')}${btn('primary', 'review', 'Tinjau Tindakan')}</div>
             </div>`;
     },
     actions: {
@@ -448,7 +448,7 @@ const pemesanan = ctx => ({
             ${it.buktiDiminta ? `<p class="text-xs text-gray-500 mb-3">Bukti tambahan sudah diminta · ${esc(it.buktiDiminta)}</p>` : ''}
             <div class="space-y-3">
                 ${btn('primary', 'refund', 'Tinjau &amp; Konfirmasi refund', { py: 'py-3', full: true })}
-                <div class="flex gap-3">${btn('ghost', 'more', it.buktiDiminta ? 'Bukti sudah diminta' : 'Minta bukti tambahan', { disabled: !!it.buktiDiminta })}${btn('danger', 'deny', 'Tolak refund')}</div>
+                <div class="flex flex-wrap gap-3">${btn('ghost', 'more', it.buktiDiminta ? 'Bukti sudah diminta' : 'Minta bukti tambahan', { disabled: !!it.buktiDiminta })}${btn('danger', 'deny', 'Tolak refund')}</div>
             </div>`;
         else if (it.bayarStatus === 'Refund selesai') bottom = note('Refund selesai', esc(it.info), 'green');
         else if (it.bayarStatus === 'Refund ditolak') bottom = note('Refund ditolak', esc(it.info), 'pink');
@@ -492,6 +492,7 @@ function initTablePage(name) {
     const panelEl = $('#detail-panel');
     if (!tbody || !panelEl) return;
 
+    tbody.closest('table').classList.add('tc-data-table');
     const ctx = { panelEl, toast };
     const cfg = PAGES[name](ctx);
     const KEY = STORE + name;
