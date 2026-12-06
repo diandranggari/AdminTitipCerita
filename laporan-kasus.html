@@ -7,6 +7,10 @@
     <!-- Penjaga login: belum masuk -> ke halaman login -->
     <script>try{if(sessionStorage.getItem('tc-auth')!=='1'){sessionStorage.setItem('tc-next',(location.pathname.split('/').pop()||'index.html')+location.hash);location.replace('login.html');}}catch(e){}</script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Poppins (Google Fonts) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
